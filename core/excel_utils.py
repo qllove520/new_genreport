@@ -1,0 +1,495 @@
+import os
+import sys
+from openpyxl import load_workbook
+from openpyxl.utils import range_boundaries
+import xlwings as xw
+import pandas as pd
+import traceback
+
+
+
+
+def find_row_by_fuzzy_column_value(file_path, key_column, key_value, target_columns):
+    wb = load_workbook(file_path, data_only=True)
+    sheet = wb.active
+
+    headers = [cell.value for cell in next(sheet.iter_rows(min_row=1, max_row=1))]
+    header_index = {header: idx for idx, header in enumerate(headers)}
+
+    if key_column not in header_index:
+        raise ValueError(f"找不到列标题: {key_column}")
+    for col in target_columns:
+        if col not in header_index:
+            raise ValueError(f"找不到目标列标题: {col}")
+
+    for row in sheet.iter_rows(min_row=2, values_only=True):
+        cell_value = str(row[header_index[key_column]])
+        if key_value in cell_value:
+            return {col: row[header_index[col]] for col in target_columns}
+    return None
+
+
+def write_to_target_sheet(file_path, sheet_name, cell_map, data_dict):
+    wb = load_workbook(file_path)
+    if sheet_name not in wb.sheetnames:
+        raise ValueError(f"找不到工作表：{sheet_name}")
+    sheet = wb[sheet_name]
+    for key, cell in cell_map.items():
+        sheet[cell] = data_dict.get(key, "")
+    wb.save(file_path)
+
+
+
+def fill_excel_template_acceptance(template_path: str, data: dict, field_mapping: dict, sheet_name: str, log_callback=None):
+    """
+    Fills an Excel template with user input data, handles merged cells.
+    Used for the acceptance test filling page.
+    """
+    if not os.path.exists(template_path):
+        if log_callback: log_callback(f"错误: Excel 模板文件未找到于 '{template_path}'", is_error=True)
+        return False
+    if not template_path.lower().endswith((".xlsx", ".xlsm")):
+        if log_callback: log_callback(f"错误: 提供的文件 '{template_path}' 不是有效的 Excel 模板 (.xlsx 或 .xlsm)。", is_error=True)
+        return False
+
+    try:
+        wb = load_workbook(template_path)
+        if sheet_name in wb.sheetnames:
+            ws = wb[sheet_name]
+            if log_callback: log_callback(f"已成功加载工作表: '{sheet_name}'。")
+        else:
+            if log_callback: log_callback(f"错误: Excel 工作簿中未找到名为 '{sheet_name}' 的工作表。请检查工作表名称是否正确。", is_error=True)
+            return False
+    except Exception as e:
+        if log_callback: log_callback(f"错误: 无法加载 Excel 工作簿或获取指定工作表 '{template_path}'。原因: {e}", is_error=True)
+        return False
+
+    merged_cells_map = {}
+    for merged_range in ws.merged_cells.ranges:
+        min_col, min_row, max_col, max_row = range_boundaries(str(merged_range))
+        top_left_coord = ws.cell(row=min_row, column=min_col).coordinate
+        for row in range(min_row, max_row + 1):
+            for col in range(min_col, max_col + 1):
+                coord = ws.cell(row=row, column=col).coordinate
+                merged_cells_map[coord] = top_left_coord
+
+    output_file_name = "filled_" + os.path.basename(template_path)
+    output_path = os.path.join(os.path.dirname(template_path), output_file_name)
+
+    if log_callback: log_callback("正在写入数据到 Excel...")
+    all_fields_processed_successfully = True
+
+    for field_name, config in field_mapping.items():
+        excel_cell_coord = config["excel_cell"]
+        value = data.get(field_name, "")
+
+        if excel_cell_coord:
+            actual_cell_coord = merged_cells_map.get(excel_cell_coord, excel_cell_coord)
+            try:
+                if value:
+                    ws[actual_cell_coord] = value
+                    if log_callback: log_callback(f"  写入字段 '{field_name}': '{value}' 到单元格 '{actual_cell_coord}'")
+                else:
+                    if log_callback: log_callback(f"  跳过字段 '{field_name}': 未填写内容，单元格 '{actual_cell_coord}' 保持不变。", is_error=False)
+            except Exception as e:
+                if log_callback: log_callback(f"  写入字段 '{field_name}' 到单元格 '{actual_cell_coord}' 失败。原因: {e}", is_error=True)
+                all_fields_processed_successfully = False
+        else:
+            if log_callback: log_callback(f"  警告: 字段 '{field_name}' 在配置中未指定 Excel 单元格，跳过写入。", is_error=True)
+            all_fields_processed_successfully = False
+
+    try:
+        wb.save(output_path)
+        if all_fields_processed_successfully:
+            if log_callback: log_callback(f"\n--- 成功填充！文件保存为: '{output_path}' ---", is_error=False)
+        else:
+            if log_callback: log_callback(f"\n--- 填充完成，但有部分字段出现问题。文件保存为: '{output_path}' ---", is_error=False)
+            if log_callback: log_callback("注意: 请检查日志，有部分字段未填写内容或写入失败。", is_error=True)
+        return True
+    except PermissionError:
+        if log_callback: log_callback(f"错误: 无法保存文件 '{output_path}'。原因: 权限被拒绝，请确保 Excel 文件已关闭且您有写入权限。", is_error=True)
+        return False
+    except Exception as e:
+        if log_callback: log_callback(f"错误: 无法将填充后的 Excel 文件保存到 '{output_path}'。原因: {e}", is_error=True)
+        return False
+
+
+def consolidate_excel_data_and_insert_chart(doc1_path: str, doc2_path: str, doc3_path: str, doc4_path: str,
+                                            target_report_path: str, 
+                                            append_mode_doc1: bool = False,
+                                            append_mode_doc2: bool = False, 
+                                            append_mode_doc3: bool = False,
+                                            log_callback=None):
+    """
+    Core data consolidation logic using xlwings: copies three data tables (starting from the second row)
+    to the third row of corresponding sheets in the target report, preserving format and sheet order.
+    Also inserts the device appearance image into the '设备外观图' sheet.
+    This version allows individual source documents (Doc1-Doc4) to be optional.
+    支持追加模式：当append_mode为True时，数据将追加到现有数据后面而不是覆盖。
+    """
+    source_info = [
+        {'path': doc1_path, 'sheet_name': '遗留缺陷列表', 'append_mode': append_mode_doc1},
+        {'path': doc2_path, 'sheet_name': '产品需求列表', 'append_mode': append_mode_doc2},
+        {'path': doc3_path, 'sheet_name': '验收测试用例', 'append_mode': append_mode_doc3}
+    ]
+
+    app = None
+    try:
+        # Check target report path first as it's mandatory
+        if not target_report_path or not os.path.exists(target_report_path):
+            # FIXED: Always pass is_error
+            if log_callback: log_callback(
+                f"错误：目标报告文件 '{os.path.basename(target_report_path) if target_report_path else '未指定'}' 不存在或路径为空。",
+                True)
+            return False
+
+        app = xw.App(visible=False, add_book=False)
+        wb = app.books.open(target_report_path, update_links=False)
+        # FIXED: Always pass is_error
+        if log_callback: log_callback(f"已打开目标报告：{os.path.basename(target_report_path)}", False)
+
+        for info in source_info:
+            src_path = info['path']
+            target_sheet_name = info['sheet_name']
+            append_mode = info['append_mode']
+
+            if not src_path or not os.path.exists(src_path):
+                if log_callback: log_callback(
+                    f"警告：源文件 '{os.path.basename(src_path) if src_path else target_sheet_name + '文档'}' 未选择或不存在，跳过处理。",
+                    False)
+                continue  # Skip to the next source file
+
+            mode_text = "追加" if append_mode else "覆盖"
+            if log_callback: log_callback(
+                f"\n正在处理源文件 '{os.path.basename(src_path)}' -> 工作表 '{target_sheet_name}' [模式: {mode_text}]", False)
+
+            try:
+                df = pd.read_excel(src_path, header=None)
+                if df.empty:
+                    if log_callback: log_callback(f"警告：源文件 '{os.path.basename(src_path)}' 为空或无数据。", False)
+                    data = []
+                else:
+                    data = df.iloc[1:].values.tolist()  # Skip the first row (header in ZenTao exports)
+            except Exception as e:
+                if log_callback: log_callback(f"错误: 读取源文件 '{os.path.basename(src_path)}' 失败。原因: {e}", True)
+                if log_callback: log_callback(traceback.format_exc(), True)
+                continue  # Skip to the next source file
+
+            if target_sheet_name in [s.name for s in wb.sheets]:
+                sht = wb.sheets[target_sheet_name]
+                if log_callback: log_callback(f"已找到工作表: '{target_sheet_name}'", False)
+            else:
+                try:
+                    sht = wb.sheets.add(name=target_sheet_name, after=wb.sheets[-1])  # Add new sheet at the end
+                    if log_callback: log_callback(f"创建工作表：{target_sheet_name}", False)
+                except Exception as e:
+                    if log_callback: log_callback(f"错误: 无法创建工作表 '{target_sheet_name}'。原因: {e}", True)
+                    if log_callback: log_callback(traceback.format_exc(), True)
+                    sht = None  # Ensure sht is None if creation failed
+
+            if sht:  # Only proceed if sheet exists or was created
+                start_row_excel = 3
+                used_range = sht.used_range
+                
+                if append_mode:
+                    # 追加模式：找到真正有数据内容的最后一行，从下一行开始插入
+                    if used_range and used_range.api is not None:
+                        # 从第3行开始向下扫描，找到最后一行有实际数据的行
+                        last_data_row = start_row_excel - 1  # 默认从第3行开始
+                        
+                        # 扫描从第3行到used_range最后一行，找到真正有数据的最后一行
+                        max_scan_row = used_range.last_cell.row
+                        for row_num in range(start_row_excel, max_scan_row + 1):
+                            try:
+                                # 检查这一行是否有非空的数据（排除空格和None）
+                                row_values = sht.range(f'{row_num}:{row_num}').value
+                                if isinstance(row_values, list):
+                                    # 检查是否有非空非None的值
+                                    has_data = any(cell is not None and str(cell).strip() != '' for cell in row_values if cell is not None)
+                                else:
+                                    # 单个值的情况
+                                    has_data = row_values is not None and str(row_values).strip() != ''
+                                
+                                if has_data:
+                                    last_data_row = row_num
+                            except Exception:
+                                # 如果读取行出错，继续下一行
+                                continue
+                        
+                        start_row_excel = last_data_row + 1
+                        if log_callback: log_callback(
+                            f"追加模式: 扫描到第 {last_data_row} 行为最后有数据的行，将从第 {start_row_excel} 行开始插入数据（原有数据保留）", False)
+                    else:
+                        if log_callback: log_callback(
+                            f"追加模式: 工作表为空，从第 {start_row_excel} 行开始插入", False)
+                    
+                    # 追加模式下不清除原有数据
+                else:
+                    # 覆盖模式：清除原有数据
+                    last_row_to_clear = used_range.last_cell.row if used_range and used_range.api is not None else start_row_excel
+                    last_col_to_clear = used_range.last_cell.column if used_range and used_range.api is not None else (
+                        df.shape[1] if not df.empty else 1)
+
+                    if data:
+                        max_cols_in_data = max(len(row) for row in data)
+                        last_col_to_clear = max(last_col_to_clear, max_cols_in_data)
+
+                    if last_row_to_clear >= start_row_excel:
+                        if log_callback: log_callback(
+                            f"覆盖模式: 清除 '{target_sheet_name}' 第 {start_row_excel} 行到第 {last_row_to_clear} 行的内容 (到第 {last_col_to_clear} 列)...",
+                            False)
+                        try:
+                            sht.range((start_row_excel, 1), (last_row_to_clear, last_col_to_clear)).clear_contents()
+                        except Exception as e:
+                            if log_callback: log_callback(f"错误: 清除工作表 '{target_sheet_name}' 旧数据失败。原因: {e}",
+                                                          True)
+                            if log_callback: log_callback(traceback.format_exc(), True)
+                            continue  # Try to proceed, but log error
+                    else:
+                        if log_callback: log_callback(f"覆盖模式: 工作表 '{target_sheet_name}' 已经足够干净，无需清除旧数据。", False)
+
+                if data:
+                    if log_callback: log_callback(f"粘贴新数据到 '{target_sheet_name}' 第 {start_row_excel} 行，共 {len(data)} 行。", False)
+                    try:
+                        sht.range((start_row_excel, 1)).value = data
+                        
+                        # 复制格式功能：将现有数据行的格式应用到新添加的数据行（性能优化版本）
+                        if log_callback: log_callback(f"正在复制格式到新添加的数据行...", False)
+                        
+                        # 找到可以作为模板的现有数据行
+                        template_row = None
+                        if start_row_excel > 3:  # 如果是追加模式且有现有数据
+                            # 使用前一行作为模板
+                            template_row = start_row_excel - 1
+                        else:
+                            # 如果是覆盖模式或无现有数据，尝试使用第3行作为模板（如果存在的话）
+                            try:
+                                test_row = sht.range('3:3').value
+                                if test_row and any(cell is not None for cell in (test_row if isinstance(test_row, list) else [test_row])):
+                                    template_row = 3
+                            except Exception:
+                                pass
+                        
+                        if template_row and len(data) > 0:
+                            try:
+                                # 获取数据的列数
+                                data_cols = len(data[0]) if data and len(data[0]) > 0 else 1
+                                end_row_excel = start_row_excel + len(data) - 1
+                                
+                                # 性能优化：使用批量格式复制
+                                if log_callback: log_callback(
+                                    f"批量复制格式：模板行{template_row} -> 目标行{start_row_excel}-{end_row_excel}（{len(data)}行）", False)
+                                
+                                try:
+                                    # 方法1：批量复制整个区域（最快）
+                                    template_range = sht.range(f'{template_row}:{template_row}')
+                                    target_range = sht.range(f'{start_row_excel}:{end_row_excel}')
+                                    
+                                    # 一次性复制模板行格式到所有目标行
+                                    template_range.api.Copy()
+                                    target_range.api.PasteSpecial(Paste=-4122)  # xlPasteFormats
+                                    
+                                    if log_callback: log_callback(
+                                        f"✅ 批量格式复制成功：{len(data)}行格式已应用", False)
+                                        
+                                except Exception as batch_error:
+                                    # 方法2：如果批量复制失败，使用分批复制（中等速度）
+                                    if log_callback: log_callback(
+                                        f"批量复制失败，尝试分批复制。原因: {batch_error}", False)
+                                    
+                                    try:
+                                        # 每10行为一批进行复制
+                                        batch_size = 10
+                                        successful_batches = 0
+                                        
+                                        for i in range(0, len(data), batch_size):
+                                            batch_start = start_row_excel + i
+                                            batch_end = min(start_row_excel + i + batch_size - 1, end_row_excel)
+                                            
+                                            try:
+                                                template_range = sht.range(f'{template_row}:{template_row}')
+                                                batch_target_range = sht.range(f'{batch_start}:{batch_end}')
+                                                
+                                                template_range.api.Copy()
+                                                batch_target_range.api.PasteSpecial(Paste=-4122)
+                                                successful_batches += 1
+                                                
+                                            except Exception:
+                                                # 如果某个批次失败，继续下一个批次
+                                                continue
+                                        
+                                        if log_callback: log_callback(
+                                            f"✅ 分批格式复制完成：{successful_batches}个批次成功", False)
+                                            
+                                    except Exception as fallback_error:
+                                        # 方法3：如果分批也失败，只对前几行进行格式复制（保底方案）
+                                        if log_callback: log_callback(
+                                            f"分批复制也失败，使用保底方案。原因: {fallback_error}", False)
+                                        
+                                        try:
+                                            # 只对前5行进行格式复制，避免长时间等待
+                                            limited_rows = min(5, len(data))
+                                            template_range = sht.range(f'{template_row}:{template_row}')
+                                            
+                                            for i in range(limited_rows):
+                                                target_row = start_row_excel + i
+                                                target_range = sht.range(f'{target_row}:{target_row}')
+                                                
+                                                template_range.api.Copy()
+                                                target_range.api.PasteSpecial(Paste=-4122)
+                                            
+                                            if log_callback: log_callback(
+                                                f"⚠️ 保底格式复制完成：仅前{limited_rows}行应用了格式", False)
+                                                
+                                        except Exception:
+                                            if log_callback: log_callback(
+                                                f"⚠️ 所有格式复制方法都失败，跳过格式应用", False)
+                                
+                                # 清理剪贴板
+                                try:
+                                    import win32clipboard
+                                    win32clipboard.OpenClipboard()
+                                    win32clipboard.EmptyClipboard()
+                                    win32clipboard.CloseClipboard()
+                                except:
+                                    # 如果清理剪贴板失败，忽略错误
+                                    pass
+                                
+                            except Exception as e:
+                                if log_callback: log_callback(
+                                    f"警告：格式复制失败，数据已成功插入但无格式。原因: {e}", False)
+                        else:
+                            if log_callback: log_callback(
+                                f"跳过格式复制：{'无模板行' if not template_row else '无数据行'}", False)
+                            
+                    except Exception as e:
+                        if log_callback: log_callback(f"错误: 粘贴数据到工作表 '{target_sheet_name}' 失败。原因: {e}",
+                                                      True)
+                        if log_callback: log_callback(traceback.format_exc(), True)
+                        continue
+                else:
+                    if log_callback: log_callback(f"没有数据需要粘贴到 '{target_sheet_name}'。", False)
+
+        # Handle image insertion (Doc4)
+        pic_sheet_name = '设备外观图'
+        if doc4_path and os.path.exists(doc4_path):
+            # FIXED: Always pass is_error
+            if log_callback: log_callback(f"\n正在处理图片文件 '{os.path.basename(doc4_path)}'", False)
+            if pic_sheet_name in [s.name for s in wb.sheets]:
+                # FIXED: Always pass is_error
+                pic_sht = wb.sheets[pic_sheet_name]
+                if log_callback: log_callback(f"已找到工作表: '{pic_sheet_name}'", False)
+            else:
+                try:
+                    pic_sht = wb.sheets.add(name=pic_sheet_name, after=wb.sheets[-1])
+                    # FIXED: Always pass is_error
+                    if log_callback: log_callback(f"创建工作表: '{pic_sheet_name}'", False)
+                except Exception as e:
+                    # FIXED: Always pass is_error
+                    if log_callback: log_callback(f"错误: 无法创建图片工作表 '{pic_sheet_name}'。原因: {e}", True)
+                    if log_callback: log_callback(traceback.format_exc(), True)
+                    # Don't return, continue to save if other operations were successful
+                    pic_sht = None  # Ensure pic_sht is None if creation failed
+
+            if pic_sht:  # Only proceed if sheet exists or was created
+                try:
+                    second_row_top = pic_sht.range('2:2').top if not pic_sht.used_range.api is None else float('inf')
+                    # FIXED: Always pass is_error
+                    if log_callback: log_callback(f"正在清除 '{pic_sheet_name}' 中第二行及以后所有图片...", False)
+                    pictures_deleted_count = 0
+                    for pic in list(pic_sht.pictures):
+                        if pic.top >= second_row_top:
+                            pic.delete()
+                            pictures_deleted_count += 1
+                    # FIXED: Always pass is_error
+                    if log_callback: log_callback(f"已清除 {pictures_deleted_count} 张图片。", False)
+
+                    width_pt = 23.66 * 28.3465
+                    height_pt = 13.31 * 28.3465
+                    top_left_cell = pic_sht.range('A2')
+
+                    normalized_doc4_path = os.path.normpath(doc4_path)
+                    # FIXED: Always pass is_error
+                    if log_callback: log_callback(
+                        f"准备插入图片。原始路径: '{doc4_path}', 规范化路径: '{normalized_doc4_path}'", False)
+                    # FIXED: Always pass is_error
+                    if log_callback: log_callback(
+                        f"正在插入图片 '{os.path.basename(normalized_doc4_path)}' 到 '{pic_sheet_name}' 的 '{top_left_cell.address}'...",
+                        False)
+                    pic_sht.pictures.add(normalized_doc4_path,
+                                         left=top_left_cell.left,
+                                         top=top_left_cell.top,
+                                         width=width_pt,
+                                         height=height_pt)
+                    # FIXED: Always pass is_error
+                    if log_callback: log_callback("图片插入成功。", False)
+                except Exception as e:
+                    # FIXED: Always pass is_error
+                    if log_callback: log_callback(f"错误: 插入图片到工作表 '{pic_sheet_name}' 失败。原因: {e}", True)
+                    if log_callback: log_callback(traceback.format_exc(), True)
+        else:
+            # FIXED: Always pass is_error
+            if log_callback: log_callback(
+                f"警告：图片文件 '{os.path.basename(doc4_path) if doc4_path else '未指定'}' 未选择或不存在，跳过图片插入。",
+                False)
+
+        wb.save()
+        wb.close()
+        # FIXED: Always pass is_error
+        if log_callback: log_callback("\n✅ 所有数据及图片已成功汇总到目标文件。", False)
+        return True
+
+    except Exception as e:
+        # FIXED: Always pass is_error
+        if log_callback: log_callback(f"❌ 出现错误：{e}", True)
+        # FIXED: Always pass is_error
+        if log_callback: log_callback("请确保：", True)
+        # FIXED: Always pass is_error
+        if log_callback: log_callback("1. Microsoft Excel 已安装并可正常运行。", True)
+        # FIXED: Always pass is_error
+        if log_callback: log_callback("2. 所有源文件和目标报告文件在操作过程中是关闭状态。", True)
+        # FIXED: Always pass is_error
+        if log_callback: log_callback("3. 文件路径正确无误，且您有读写权限。", True)
+        # FIXED: Always pass is_error
+        if log_callback: log_callback(
+            "4. 目标工作表名称与配置一致（特别是 '遗留缺陷列表', '产品需求列表', '验收测试用例', '设备外观图'）。", True)
+        # FIXED: Always pass is_error
+        if log_callback: log_callback(f"详细错误信息: {traceback.format_exc()}", True)
+        return False
+    finally:
+        if app:
+            app.quit()
+            # FIXED: Always pass is_error
+            if log_callback: log_callback("xlwings 应用程序已关闭。", False)
+
+
+def write_to_excel_with_xlwings(file_path, sheet_name, cell_map, data_dict, log_callback=None):
+    import xlwings as xw
+    app = None
+    try:
+        if log_callback: log_callback(f"使用xlwings打开文件: {file_path}")
+        app = xw.App(visible=False, add_book=False)
+        wb = app.books.open(file_path, update_links=False)
+        if sheet_name not in [s.name for s in wb.sheets]:
+            if log_callback: log_callback(f"找不到工作表: {sheet_name}", is_error=True)
+            return False
+        sht = wb.sheets[sheet_name]
+        for key, cell in cell_map.items():
+            value = data_dict.get(key, "")
+            if value:
+                sht.range(cell).value = value
+                if log_callback: log_callback(f"写入 {key}: {value} 到 {cell}")
+            else:
+                if log_callback: log_callback(f"跳过 {key}，无内容", is_error=False)
+        wb.save()
+        if log_callback: log_callback("数据已成功写入并保存！")
+        wb.close()
+        return True
+    except Exception as e:
+        import traceback
+        if log_callback: log_callback(f"xlwings写入异常: {e}", is_error=True)
+        if log_callback: log_callback(traceback.format_exc(), is_error=True)
+        return False
+    finally:
+        if app:
+            app.quit()
