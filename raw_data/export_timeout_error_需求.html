@@ -1,4 +1,4 @@
-<html lang="zh-cn" class="os-windows screen-desktop-wide device-desktop not-firefox"><head>
+<html lang="zh-cn" class="os-windows screen-desktop-wide device-desktop is-firefox"><head>
   <meta charset="utf-8">
   <meta http-equiv="X-UA-Compatible" content="IE=edge">
   <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -8,12 +8,12 @@
 window.lang={"submitting":"\u7a0d\u5019...","save":"\u4fdd\u5b58","expand":"\u5c55\u5f00\u5168\u90e8","timeout":"\u8fde\u63a5\u8d85\u65f6\uff0c\u8bf7\u68c0\u67e5\u7f51\u7edc\u73af\u5883\uff0c\u6216\u91cd\u8bd5\uff01"};
 
 </script>
-<script>config.onlybody = "no";</script><link rel="stylesheet" href="/zentao/theme/zui/css/min.css?t=1756112507?v=12.5.3" type="text/css" media="screen">
-<link rel="stylesheet" href="/zentao/theme/default/style.css?t=1756112507?v=12.5.3" type="text/css" media="screen">
+<script>config.onlybody = "no";</script><link rel="stylesheet" href="/zentao/theme/zui/css/min.css?t=1756196565?v=12.5.3" type="text/css" media="screen">
+<link rel="stylesheet" href="/zentao/theme/default/style.css?t=1756196565?v=12.5.3" type="text/css" media="screen">
 <link rel="stylesheet" href="/zentao/theme/lang/zh-cn.css?v=12.5.3" type="text/css" media="screen">
 <script src="/zentao/js/jquery/lib.js?v=12.5.3"></script>
-<script src="/zentao/js/zui/min.js?t=1756112507&amp;v=12.5.3"></script>
-<script src="/zentao/js/my.full.js?t=1756112507&amp;v=12.5.3"></script>
+<script src="/zentao/js/zui/min.js?t=1756196565&amp;v=12.5.3"></script>
+<script src="/zentao/js/my.full.js?t=1756196565&amp;v=12.5.3"></script>
 <style>.linkbox{height:180px; overflow-y:auto}
 .tab-pane h6 {margin: 0px; padding: 10px;}
 .tab-pane h6, .tab-pane table {border: 1px solid #ddd; border-top: none;}
@@ -201,7 +201,7 @@ $(document).ready(function()
       <div class="main-header">
         <h2>导出</h2>
       </div>
-      <form class="main-form form-disabled" method="post" target="hiddenwin">
+      <form class="main-form" method="post" target="hiddenwin">
         <table class="table table-form">
           <tbody>
             <tr>
@@ -246,7 +246,7 @@ $(document).ready(function()
 <option value="144" title="[公共] 产品需求" data-keys="[gonggong] chanpinxuqiu [ggcpxq">[公共] 产品需求</option>
 <option value="204" title="报告模板" data-keys="baogaomoban bgmb">报告模板</option>
 <option value="205" title="产品需求列表" data-keys="chanpinxuqiuliebiao cpxqlb">产品需求列表</option>
-</select><div class="chosen-container chosen-container-single chosen-compact chosen-highlight-selected chosen-with-search" style="width: 100%;" title="" id="template_chosen"><a class="chosen-single" tabindex="-1"><span title="默认模板">默认模板</span><div><b></b></div><div class="chosen-search"><input type="text" autocomplete="off" placeholder="默认模板"></div></a><div class="chosen-drop chosen-auto-max-width chosen-no-wrap in" style="width: 149px;"><ul class="chosen-results"><li class="active-result" title="[公共] 验收报告" data-option-array-index="1" data-data="null" style=""><em>[公共] 验收报告</em></li></ul></div></div>
+</select><div class="chosen-container chosen-container-single chosen-compact chosen-highlight-selected chosen-with-search" style="width: 100%;" title="" id="template_chosen"><a class="chosen-single" tabindex="-1" style=""><span title="[公共] 验收报告">[公共] 验收报告</span><div><b></b></div><div class="chosen-search"><input type="text" autocomplete="off" placeholder="[公共] 验收报告"></div></a><div class="chosen-drop chosen-auto-max-width chosen-no-wrap in" style="width: 149px;"><ul class="chosen-results"><li class="active-result" style="" title="[公共] 验收报告" data-option-array-index="1" data-data="null"><em>[公共] 验收报告</em></li></ul></div></div>
 <span id="template123" class="hidden">id,module,title,spec,verify,pri,bugCountAB,caseCountAB,closedReason</span><span id="template144" class="hidden">id,module,title,spec,verify,pri</span><span id="template204" class="hidden">id,module,title,spec,verify,pri,bugCountAB,caseCountAB,closedReason</span><span id="template205" class="hidden">id,module,title,spec,verify,pri,bugCountAB,caseCountAB,closedReason</span></td>
               <td>
                 <button type="button" onclick="setExportTPL()" class="btn">设置</button>
@@ -263,42 +263,7 @@ $(document).ready(function()
                     </div>
                   </div>
                   <div class="panel-body">
-                    <p><select name="exportFields[]" id="exportFields" class="form-control chosen chosen-controled" multiple="" style="display: none;">
-<option value="id" selected="selected" title="编号" data-keys="bianhao bh">编号</option>
-<option value="product" selected="selected" title="所属产品" data-keys="suoshuchanpin sscp">所属产品</option>
-<option value="branch" selected="selected" title="分支/平台" data-keys="fenzhi/pingtai fzpt">分支/平台</option>
-<option value="module" selected="selected" title="所属模块" data-keys="suoshumokuai ssmk">所属模块</option>
-<option value="plan" selected="selected" title="所属计划" data-keys="suoshujihua ssjh">所属计划</option>
-<option value="source" selected="selected" title="需求来源" data-keys="xuqiulaiyuan xqly">需求来源</option>
-<option value="sourceNote" selected="selected" title="来源备注" data-keys="laiyuanbeizhu lybz">来源备注</option>
-<option value="title" selected="selected" title="需求名称" data-keys="xuqiumingcheng xqmc">需求名称</option>
-<option value="spec" selected="selected" title="需求描述" data-keys="xuqiumiaoshu xqms">需求描述</option>
-<option value="verify" selected="selected" title="验收标准" data-keys="yanshoubiaozhun ysbz">验收标准</option>
-<option value="keywords" selected="selected" title="关键词" data-keys="guanjianci gjc">关键词</option>
-<option value="pri" selected="selected" title="优先级" data-keys="youxianji yxj">优先级</option>
-<option value="estimate" selected="selected" title="预计工时" data-keys="yujigongshi yjgs">预计工时</option>
-<option value="status" selected="selected" title="当前状态" data-keys="dangqianzhuangtai dqzt">当前状态</option>
-<option value="stage" selected="selected" title="所处阶段" data-keys="suochujieduan scjd">所处阶段</option>
-<option value="taskCountAB" selected="selected" title="T" data-keys="t t">T</option>
-<option value="bugCountAB" selected="selected" title="B" data-keys="b b">B</option>
-<option value="caseCountAB" selected="selected" title="C" data-keys="c c">C</option>
-<option value="openedBy" selected="selected" title="由谁创建" data-keys="youshuichuangjian yscj">由谁创建</option>
-<option value="openedDate" selected="selected" title="创建日期" data-keys="chuangjianriqi cjrq">创建日期</option>
-<option value="assignedTo" selected="selected" title="指派给" data-keys="zhipaigei zpg">指派给</option>
-<option value="assignedDate" selected="selected" title="指派日期" data-keys="zhipairiqi zprq">指派日期</option>
-<option value="mailto" selected="selected" title="抄送给" data-keys="chaosonggei csg">抄送给</option>
-<option value="reviewedBy" selected="selected" title="由谁评审" data-keys="youshuipingshen ysps">由谁评审</option>
-<option value="reviewedDate" selected="selected" title="评审时间" data-keys="pingshenshijian pssj">评审时间</option>
-<option value="closedBy" selected="selected" title="由谁关闭" data-keys="youshuiguanbi ysgb">由谁关闭</option>
-<option value="closedDate" selected="selected" title="关闭日期" data-keys="guanbiriqi gbrq">关闭日期</option>
-<option value="closedReason" selected="selected" title="关闭原因" data-keys="guanbiyuanyin gbyy">关闭原因</option>
-<option value="lastEditedBy" selected="selected" title="最后修改" data-keys="zuihouxiugai zhxg">最后修改</option>
-<option value="lastEditedDate" selected="selected" title="最后修改日期" data-keys="zuihouxiugairiqi zhxgrq">最后修改日期</option>
-<option value="childStories" selected="selected" title="细分需求" data-keys="xifenxuqiu xfxq">细分需求</option>
-<option value="linkStories" selected="selected" title="相关需求" data-keys="xiangguanxuqiu xgxq">相关需求</option>
-<option value="duplicateStory" selected="selected" title="重复需求ID" data-keys="zhongfuxuqiuid zfxqi">重复需求ID</option>
-<option value="files" selected="selected" title="附件" data-keys="fujian fj">附件</option>
-</select><div class="chosen-container chosen-container-multi" style="width: 100%;" title="" id="exportFields_chosen"><ul class="chosen-choices"><li class="search-choice"><span title="编号">编号</span><a class="search-choice-close" data-option-array-index="0"></a></li><li class="search-choice"><span title="所属产品">所属产品</span><a class="search-choice-close" data-option-array-index="1"></a></li><li class="search-choice"><span title="分支/平台">分支/平台</span><a class="search-choice-close" data-option-array-index="2"></a></li><li class="search-choice"><span title="所属模块">所属模块</span><a class="search-choice-close" data-option-array-index="3"></a></li><li class="search-choice"><span title="所属计划">所属计划</span><a class="search-choice-close" data-option-array-index="4"></a></li><li class="search-choice"><span title="需求来源">需求来源</span><a class="search-choice-close" data-option-array-index="5"></a></li><li class="search-choice"><span title="来源备注">来源备注</span><a class="search-choice-close" data-option-array-index="6"></a></li><li class="search-choice"><span title="需求名称">需求名称</span><a class="search-choice-close" data-option-array-index="7"></a></li><li class="search-choice"><span title="需求描述">需求描述</span><a class="search-choice-close" data-option-array-index="8"></a></li><li class="search-choice"><span title="验收标准">验收标准</span><a class="search-choice-close" data-option-array-index="9"></a></li><li class="search-choice"><span title="关键词">关键词</span><a class="search-choice-close" data-option-array-index="10"></a></li><li class="search-choice"><span title="优先级">优先级</span><a class="search-choice-close" data-option-array-index="11"></a></li><li class="search-choice"><span title="预计工时">预计工时</span><a class="search-choice-close" data-option-array-index="12"></a></li><li class="search-choice"><span title="当前状态">当前状态</span><a class="search-choice-close" data-option-array-index="13"></a></li><li class="search-choice"><span title="所处阶段">所处阶段</span><a class="search-choice-close" data-option-array-index="14"></a></li><li class="search-choice"><span title="T">T</span><a class="search-choice-close" data-option-array-index="15"></a></li><li class="search-choice"><span title="B">B</span><a class="search-choice-close" data-option-array-index="16"></a></li><li class="search-choice"><span title="C">C</span><a class="search-choice-close" data-option-array-index="17"></a></li><li class="search-choice"><span title="由谁创建">由谁创建</span><a class="search-choice-close" data-option-array-index="18"></a></li><li class="search-choice"><span title="创建日期">创建日期</span><a class="search-choice-close" data-option-array-index="19"></a></li><li class="search-choice"><span title="指派给">指派给</span><a class="search-choice-close" data-option-array-index="20"></a></li><li class="search-choice"><span title="指派日期">指派日期</span><a class="search-choice-close" data-option-array-index="21"></a></li><li class="search-choice"><span title="抄送给">抄送给</span><a class="search-choice-close" data-option-array-index="22"></a></li><li class="search-choice"><span title="由谁评审">由谁评审</span><a class="search-choice-close" data-option-array-index="23"></a></li><li class="search-choice"><span title="评审时间">评审时间</span><a class="search-choice-close" data-option-array-index="24"></a></li><li class="search-choice"><span title="由谁关闭">由谁关闭</span><a class="search-choice-close" data-option-array-index="25"></a></li><li class="search-choice"><span title="关闭日期">关闭日期</span><a class="search-choice-close" data-option-array-index="26"></a></li><li class="search-choice"><span title="关闭原因">关闭原因</span><a class="search-choice-close" data-option-array-index="27"></a></li><li class="search-choice"><span title="最后修改">最后修改</span><a class="search-choice-close" data-option-array-index="28"></a></li><li class="search-choice"><span title="最后修改日期">最后修改日期</span><a class="search-choice-close" data-option-array-index="29"></a></li><li class="search-choice"><span title="细分需求">细分需求</span><a class="search-choice-close" data-option-array-index="30"></a></li><li class="search-choice"><span title="相关需求">相关需求</span><a class="search-choice-close" data-option-array-index="31"></a></li><li class="search-choice"><span title="重复需求ID">重复需求ID</span><a class="search-choice-close" data-option-array-index="32"></a></li><li class="search-choice"><span title="附件">附件</span><a class="search-choice-close" data-option-array-index="33"></a></li><li class="search-field"><input type="text" value=" " class="" autocomplete="off" style="width:25px;"></li></ul><div class="chosen-drop chosen-auto-max-width chosen-no-wrap"><ul class="chosen-results"></ul></div></div>
+                    <p><select name="exportFields[]" id="exportFields" class="form-control chosen chosen-controled" multiple="" style="display: none;"><option value="id" selected="selected" title="编号" data-keys="bianhao bh">编号</option><option value="module" selected="selected" title="所属模块" data-keys="suoshumokuai ssmk">所属模块</option><option value="title" selected="selected" title="需求名称" data-keys="xuqiumingcheng xqmc">需求名称</option><option value="spec" selected="selected" title="需求描述" data-keys="xuqiumiaoshu xqms">需求描述</option><option value="verify" selected="selected" title="验收标准" data-keys="yanshoubiaozhun ysbz">验收标准</option><option value="pri" selected="selected" title="优先级" data-keys="youxianji yxj">优先级</option><option value="bugCountAB" selected="selected" title="B" data-keys="b b">B</option><option value="caseCountAB" selected="selected" title="C" data-keys="c c">C</option><option value="closedReason" selected="selected" title="关闭原因" data-keys="guanbiyuanyin gbyy">关闭原因</option><option value="product" title="所属产品" data-keys="suoshuchanpin sscp">所属产品</option><option value="branch" title="分支/平台" data-keys="fenzhi/pingtai fzpt">分支/平台</option><option value="plan" title="所属计划" data-keys="suoshujihua ssjh">所属计划</option><option value="source" title="需求来源" data-keys="xuqiulaiyuan xqly">需求来源</option><option value="sourceNote" title="来源备注" data-keys="laiyuanbeizhu lybz">来源备注</option><option value="keywords" title="关键词" data-keys="guanjianci gjc">关键词</option><option value="estimate" title="预计工时" data-keys="yujigongshi yjgs">预计工时</option><option value="status" title="当前状态" data-keys="dangqianzhuangtai dqzt">当前状态</option><option value="stage" title="所处阶段" data-keys="suochujieduan scjd">所处阶段</option><option value="taskCountAB" title="T" data-keys="t t">T</option><option value="openedBy" title="由谁创建" data-keys="youshuichuangjian yscj">由谁创建</option><option value="openedDate" title="创建日期" data-keys="chuangjianriqi cjrq">创建日期</option><option value="assignedTo" title="指派给" data-keys="zhipaigei zpg">指派给</option><option value="assignedDate" title="指派日期" data-keys="zhipairiqi zprq">指派日期</option><option value="mailto" title="抄送给" data-keys="chaosonggei csg">抄送给</option><option value="reviewedBy" title="由谁评审" data-keys="youshuipingshen ysps">由谁评审</option><option value="reviewedDate" title="评审时间" data-keys="pingshenshijian pssj">评审时间</option><option value="closedBy" title="由谁关闭" data-keys="youshuiguanbi ysgb">由谁关闭</option><option value="closedDate" title="关闭日期" data-keys="guanbiriqi gbrq">关闭日期</option><option value="lastEditedBy" title="最后修改" data-keys="zuihouxiugai zhxg">最后修改</option><option value="lastEditedDate" title="最后修改日期" data-keys="zuihouxiugairiqi zhxgrq">最后修改日期</option><option value="childStories" title="细分需求" data-keys="xifenxuqiu xfxq">细分需求</option><option value="linkStories" title="相关需求" data-keys="xiangguanxuqiu xgxq">相关需求</option><option value="duplicateStory" title="重复需求ID" data-keys="zhongfuxuqiuid zfxqi">重复需求ID</option><option value="files" title="附件" data-keys="fujian fj">附件</option></select><div class="chosen-container chosen-container-multi" style="width: 100%;" title="" id="exportFields_chosen"><ul class="chosen-choices"><li class="search-choice"><span title="编号">编号</span><a class="search-choice-close" data-option-array-index="0"></a></li><li class="search-choice"><span title="所属模块">所属模块</span><a class="search-choice-close" data-option-array-index="1"></a></li><li class="search-choice"><span title="需求名称">需求名称</span><a class="search-choice-close" data-option-array-index="2"></a></li><li class="search-choice"><span title="需求描述">需求描述</span><a class="search-choice-close" data-option-array-index="3"></a></li><li class="search-choice"><span title="验收标准">验收标准</span><a class="search-choice-close" data-option-array-index="4"></a></li><li class="search-choice"><span title="优先级">优先级</span><a class="search-choice-close" data-option-array-index="5"></a></li><li class="search-choice"><span title="B">B</span><a class="search-choice-close" data-option-array-index="6"></a></li><li class="search-choice"><span title="C">C</span><a class="search-choice-close" data-option-array-index="7"></a></li><li class="search-choice"><span title="关闭原因">关闭原因</span><a class="search-choice-close" data-option-array-index="8"></a></li><li class="search-field"><input type="text" value=" " class="" autocomplete="off" style="width:25px;"></li></ul><div class="chosen-drop chosen-auto-max-width chosen-no-wrap"><ul class="chosen-results"></ul></div></div>
 </p>
                     <div>
                       <div class="input-group">
@@ -315,7 +280,7 @@ $(document).ready(function()
                         <tr>
               <th></th>
               <td>
-                 <button type="submit" id="submit" class="btn btn-primary" onclick="setDownloading();" data-loading="稍候..." disabled="disabled">导出</button>              </td>
+                 <button type="submit" id="submit" class="btn btn-primary" onclick="setDownloading();" data-loading="稍候...">导出</button>              </td>
             </tr>
           </tbody>
         </table>

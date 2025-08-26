@@ -380,8 +380,9 @@ class ZentaoExportPage(QWidget):
         self.progress_dialog.show()
 
         # 创建只用于登录的工作线程
+        download_dir = self.download_dir_display.text().strip()
         self.worker_thread = SeleniumWorker(
-            account, password, "", "", "",
+            account, password, "", "", "", download_dir,
             self.headless_checkbox.isChecked(),
             task_type="login_only"  # 只登录，不执行导出
         )
@@ -451,7 +452,12 @@ class ZentaoExportPage(QWidget):
             QMessageBox.warning(self, "输入错误", "账号、密码、产品名称和下载目录都不能为空，请填写完整。")
             return
 
-        # 检查下载目录
+        # 检查下载目录 - 规范化路径以处理编码问题
+        normalized_download_dir = os.path.normpath(os.path.abspath(download_dir))
+        download_dir = normalized_download_dir
+
+        print(f'---------------',download_dir)
+        
         if not os.path.exists(download_dir):
             try:
                 os.makedirs(download_dir, exist_ok=True)

@@ -76,16 +76,27 @@ class BugOperatorWorker(QThread):
             edge_options = EdgeOptions()
             # 强制使用无头模式
             edge_options.add_argument("--headless")
-            edge_options.add_argument("--no-sandbox")
+            
+            # Edge浏览器特定的配置
+            edge_options.add_argument("--disable-web-security")
+            edge_options.add_argument("--disable-features=VizDisplayCompositor")
             edge_options.add_argument("--disable-dev-shm-usage")
-            edge_options.add_argument("--window-size=1920,1080")
+            edge_options.add_argument("--no-sandbox")
             edge_options.add_argument("--disable-gpu")
-            edge_options.add_argument("--disable-blink-features=AutomationControlled")
-            edge_options.add_experimental_option("excludeSwitches", ["enable-automation"])
-            edge_options.add_experimental_option('useAutomationExtension', False)
-
+            edge_options.add_argument("--disable-extensions")
+            edge_options.add_argument("--disable-plugins")
+            edge_options.add_argument("--disable-background-timer-throttling")
+            edge_options.add_argument("--disable-backgrounding-occluded-windows")
+            edge_options.add_argument("--disable-renderer-backgrounding")
+            edge_options.add_argument("--disable-features=TranslateUI")
+            edge_options.add_argument("--disable-ipc-flooding-protection")
+            
+            # 设置窗口大小
+            edge_options.add_argument("--window-size=1920,1080")
+            # 移除 --start-maximized 参数，改用JavaScript控制
+            
             # 设置用户代理
-            edge_options.add_argument("--user-agent=Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36")
+            edge_options.add_argument("--user-agent=Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36 Edg/120.0.0.0")
 
             if EDGEDRIVER_PATH and os.path.exists(EDGEDRIVER_PATH):
                 service = EdgeService(executable_path=EDGEDRIVER_PATH)
@@ -98,6 +109,30 @@ class BugOperatorWorker(QThread):
 
             self.driver.set_page_load_timeout(60)
             self.driver.implicitly_wait(10)
+            
+            # 确保窗口最大化并居中显示
+            try:
+                # 使用Edge原生的最大化方法
+                self.driver.maximize_window()
+                
+                # 获取屏幕尺寸
+                screen_width = self.driver.execute_script("return window.screen.availWidth;")
+                screen_height = self.driver.execute_script("return window.screen.availHeight;")
+                
+                # 获取窗口尺寸
+                window_width = self.driver.execute_script("return window.outerWidth;")
+                window_height = self.driver.execute_script("return window.outerHeight;")
+                
+                # 计算居中位置
+                x = (screen_width - window_width) // 2
+                y = (screen_height - window_height) // 2
+                
+                # 移动窗口到屏幕中央
+                self.driver.set_window_position(x, y)
+                self.log_signal.emit("浏览器窗口已最大化并居中显示。", False)
+            except Exception as e:
+                self.log_signal.emit(f"窗口最大化居中设置失败: {e}", False)
+            
             return True
 
         except Exception as e:

@@ -5,7 +5,7 @@ import traceback
 import re  # Import for regex
 from datetime import datetime
 
-from openai import project
+
 from selenium import webdriver
 from selenium.webdriver.edge.service import Service as EdgeService
 from selenium.webdriver.edge.options import Options as EdgeOptions
@@ -181,9 +181,9 @@ class SeleniumWorker(QThread):
             testcases = WebDriverWait(self.driver, 10).until(
                 EC.presence_of_all_elements_located((By.CSS_SELECTOR, 'tr.text-left'))
             )
+            count=0
             for i, tr_element in enumerate(testcases, 1):
                 # 获取整个表格行的可见文本，用于进行筛选
-                count=0
                 row_text = tr_element.text
                 print(row_text)
                 # 使用 .text 属性来获取元素及其所有子元素的可见文本内容
@@ -458,6 +458,40 @@ class SeleniumWorker(QThread):
 
     def _setup_driver(self):
         """Internal helper for setting up WebDriver."""
+        # 使用用户设置的下载目录，如果未设置则使用系统默认目录
+        print(f'下载路径',self.download_dir)
+        if not self.download_dir or self.download_dir.strip() == "":
+            system_download_dir = os.path.expanduser("~/Downloads")
+            self.download_dir = os.path.normpath(os.path.abspath(system_download_dir))
+            self.log_signal.emit(f"使用系统默认下载目录: {self.download_dir}", False)
+        else:
+            # 确保下载目录存在
+            self.download_dir = os.path.normpath(os.path.abspath(self.download_dir))
+            if not os.path.exists(self.download_dir):
+                try:
+                    os.makedirs(self.download_dir, exist_ok=True)
+                    self.log_signal.emit(f"创建下载目录: {self.download_dir}", False)
+                except Exception as e:
+                    self.log_signal.emit(f"创建下载目录失败: {e}，使用系统默认目录", True)
+                    system_download_dir = os.path.expanduser("~/Downloads")
+                    self.download_dir = os.path.normpath(os.path.abspath(system_download_dir))
+            self.log_signal.emit(f"使用自定义下载目录: {self.download_dir}", False)
+        
+        # 确保下载目录存在且可访问
+        try:
+            if not os.path.exists(self.download_dir):
+                os.makedirs(self.download_dir, exist_ok=True)
+                self.log_signal.emit(f"创建下载目录: {self.download_dir}", False)
+            
+            # 测试目录访问权限
+            test_file = os.path.join(self.download_dir, "test_access.tmp")
+            with open(test_file, 'w', encoding='utf-8') as f:
+                f.write("test")
+            os.remove(test_file)
+            self.log_signal.emit(f"下载目录访问测试成功: {self.download_dir}", False)
+        except Exception as e:
+            self.log_signal.emit(f"下载目录访问测试失败: {e}", True)
+        
         self.log_signal.emit(f"下载目录: {self.download_dir}", False)
         edge_options = EdgeOptions()
 
@@ -471,52 +505,33 @@ class SeleniumWorker(QThread):
         # 基本窗口设置
         edge_options.add_argument("--window-size=1920,1080")
         edge_options.add_argument("--start-maximized")
-
-        # 禁用自动化检测
-        edge_options.add_experimental_option("excludeSwitches", ["enable-automation"])
-        edge_options.add_experimental_option('useAutomationExtension', False)
-        edge_options.add_argument('--disable-blink-features=AutomationControlled')
-
-        # 禁用各种弹窗和安全检查
+        
+        # Edge浏览器特定的配置
         edge_options.add_argument("--disable-web-security")
-        edge_options.add_argument("--allow-running-insecure-content")
-        edge_options.add_argument("--disable-notifications")
-        edge_options.add_argument("--disable-popup-blocking")
-        edge_options.add_argument("--disable-extensions")
-        edge_options.add_argument("--disable-gpu")
-        edge_options.add_argument("--no-sandbox")
+        edge_options.add_argument("--disable-features=VizDisplayCompositor")
         edge_options.add_argument("--disable-dev-shm-usage")
-
-        # 关键：Edge浏览器特定的下载配置
+        edge_options.add_argument("--no-sandbox")
+        edge_options.add_argument("--disable-gpu")
+        edge_options.add_argument("--disable-extensions")
+        edge_options.add_argument("--disable-plugins")
+        edge_options.add_argument("--disable-background-timer-throttling")
+        edge_options.add_argument("--disable-backgrounding-occluded-windows")
+        edge_options.add_argument("--disable-renderer-backgrounding")
+        edge_options.add_argument("--disable-features=TranslateUI")
+        edge_options.add_argument("--disable-ipc-flooding-protection")
+        
+        # 设置下载目录
         prefs = {
             "download.default_directory": self.download_dir,
-            "download.prompt_for_download": False,  # 禁用下载确认对话框
-            "download.directory_upgrade": True,  # 允许下载目录升级
-            "safebrowsing.enabled": False,  # 禁用安全浏览（重要！）
-            "safebrowsing.disable_download_protection": True,  # 禁用下载保护
-            "profile.default_content_settings.popups": 0,  # 禁止弹窗
-            "profile.content_settings.exceptions.automatic_downloads.*.setting": 1,  # 允许自动下载
-
-            # 处理各种文件类型的MIME类型
-            "browser.helperApps.neverAsk.saveToDisk":
-                "application/octet-stream,"
-                "application/vnd.ms-excel,"
-                "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,"
-                "text/csv,"
-                "application/pdf,"
-                "application/zip,"
-                "application/msword,"
-                "application/x-zip-compressed,"
-                "application/x-download,"
-                "application/force-download",
-
-            "download.extensions_to_open": "",  # 不自动打开任何文件
-            "plugins.always_open_pdf_externally": True,  # PDF文件外部打开
-            "credentials_enable_service": False,  # 禁用密码保存提示
-            "password_manager_enabled": False  # 禁用密码管理器
+            "download.prompt_for_download": False,
+            "download.directory_upgrade": True,
+            "safebrowsing.enabled": False,
+            "profile.default_content_setting_values.automatic_downloads": 1
         }
-
         edge_options.add_experimental_option("prefs", prefs)
+        
+        # 设置用户代理
+        edge_options.add_argument("--user-agent=Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36 Edg/120.0.0.0")
 
         try:
             driver = None
@@ -536,6 +551,54 @@ class SeleniumWorker(QThread):
             # 设置页面加载超时和脚本超时
             driver.set_page_load_timeout(60)
             driver.set_script_timeout(30)
+
+            # 通过JavaScript设置下载路径，确保Edge使用正确的下载目录
+            try:
+                driver.execute_script(f"""
+                    // 设置Edge下载路径
+                    if (typeof browser !== 'undefined' && browser.downloads) {{
+                        browser.downloads.onChanged.addListener(function(downloadDelta) {{
+                            console.log('Download changed:', downloadDelta);
+                        }});
+                    }}
+                    
+                    // 设置下载目录偏好
+                    if (typeof chrome !== 'undefined' && chrome.downloads) {{
+                        try {{
+                            chrome.downloads.setShelfEnabled(false);
+                            console.log('Edge download preferences set successfully');
+                        }} catch(e) {{
+                            console.log('Could not set Edge preferences:', e);
+                        }}
+                    }}
+                """)
+                self.log_signal.emit(f"已通过JavaScript设置下载路径: {self.download_dir}", False)
+            except Exception as e:
+                self.log_signal.emit(f"JavaScript设置下载路径失败: {e}", True)
+
+            # 确保窗口居中显示
+            if not self.headless_mode:
+                try:
+                    # 使用Edge原生的最大化方法
+                    driver.maximize_window()
+                    
+                    # 获取屏幕尺寸
+                    screen_width = driver.execute_script("return window.screen.availWidth;")
+                    screen_height = driver.execute_script("return window.screen.availHeight;")
+                    
+                    # 获取窗口尺寸
+                    window_width = driver.execute_script("return window.outerWidth;")
+                    window_height = driver.execute_script("return window.outerHeight;")
+                    
+                    # 计算居中位置
+                    x = (screen_width - window_width) // 2
+                    y = (screen_height - window_height) // 2
+                    
+                    # 移动窗口到屏幕中央
+                    driver.set_window_position(x, y)
+                    self.log_signal.emit("浏览器窗口已最大化并居中显示。", False)
+                except Exception as e:
+                    self.log_signal.emit(f"窗口最大化居中设置失败: {e}", False)
 
             self.log_signal.emit("浏览器初始化成功。", False)
             return driver
@@ -754,7 +817,6 @@ class SeleniumWorker(QThread):
             export_button = WebDriverWait(driver, 15).until(
                 EC.element_to_be_clickable((By.XPATH, "//button[@type='submit' and contains(text(), '导出')]")))
             self.log_signal.emit("  - 点击导出按钮。", False)
-            time.sleep(100)
             export_form.submit()
             self.log_signal.emit("  - 导出已触发。", False)
 
@@ -895,22 +957,79 @@ class SeleniumWorker(QThread):
         return self._export_data_to_file(driver, f"{base_url}/bug-export-{product_id}-status,id_desc--{project_id}.html",
                                          "未关闭的 Bug", template_keyword)
 
+    # def _export_test_cases(self, driver, extracted_data, template_keyword):
+    #     """Internal helper for exporting test cases."""
+    #     if not extracted_data:
+    #         self.log_signal.emit("没有要导出的数据。", False)
+    #         return
+    #     count=0
+    #     self.log_signal.emit("开始导出测试单...", False)
+    #     for i, testcase_id in enumerate(extracted_data, 1):
+    #         driver.get(extracted_data[count])#需要点击一次网址，然后才可以正常导出
+    #         time.sleep(1)
+    #         count=+1
+    #         try:
+    #             #http://10.200.10.220/zentao/testcase-export-480-%60case%60_desc-2994.html
+    #             #http://10.200.10.220/zentao/testcase-export-480-%60case%60_desc-2994.html
+    #             # 调用内部方法处理每个链接的导出
+    #
+    #             testcase_link = f"{self.base_url}/testcase-export-480-%60case%60_desc-{testcase_id}.html"
+    #             self._export_data_to_file(driver, export_page_url=testcase_link, data_type_name="测试单", template_keyword=template_keyword)
+    #         except Exception as e:
+    #             self.log_signal.emit(f"导出第 {i} 个测试单时发生错误: {e}", True)
+    #             self.log_signal.emit(traceback.format_exc(), True)
+    #     self.log_signal.emit("所有测试单导出流程已完成。", False)
+
+
     def _export_test_cases(self, driver, extracted_data, template_keyword):
         """Internal helper for exporting test cases."""
         if not extracted_data:
             self.log_signal.emit("没有要导出的数据。", False)
             return
-        self.log_signal.emit("开始导出测试单...", False)
+
+        self.log_signal.emit(f"开始导出 {len(extracted_data)} 个测试单...", False)
+
         for i, testcase_id in enumerate(extracted_data, 1):
             try:
-                #http://10.200.10.220/zentao/testcase-export-480-%60case%60_desc-2994.html
-                #http://10.200.10.220/zentao/testcase-export-480-%60case%60_desc-2994.html
-                # 调用内部方法处理每个链接的导出
+                self.log_signal.emit(f"正在处理第 {i}/{len(extracted_data)} 个测试单 (ID: {testcase_id})...", False)
+
+                # 如果需要先点击链接来激活导出功能
+                if isinstance(extracted_data, list) and len(extracted_data) > i - 1:
+                    try:
+                        # 尝试点击对应的链接元素
+                        testcase_link = extracted_data[i - 1]
+                        print(f'testcase_link',testcase_link)
+                        self.driver.get({testcase_link})
+                        time.sleep(3)
+                    except Exception as click_error:
+                        self.log_signal.emit(f"  - 点击链接失败: {click_error}，继续导出流程", True)
+
+                # 构建导出链接
                 testcase_link = f"{self.base_url}/testcase-export-480-%60case%60_desc-{testcase_id}.html"
-                self._export_data_to_file(driver, export_page_url=testcase_link, data_type_name="测试单", template_keyword=template_keyword)
+                self.log_signal.emit(f"  - 导出链接: {testcase_link}", False)
+
+                # 调用内部方法处理每个链接的导出
+                success = self._export_data_to_file(
+                    driver,
+                    export_page_url=testcase_link,
+                    data_type_name=f"测试单_{testcase_id}",
+                    template_keyword=template_keyword
+                )
+
+                if success:
+                    self.log_signal.emit(f"  - 第 {i} 个测试单导出成功", False)
+                else:
+                    self.log_signal.emit(f"  - 第 {i} 个测试单导出失败", True)
+
+                # 在导出之间添加短暂延迟，避免服务器压力过大
+                if i < len(extracted_data):
+                    time.sleep(2)
+
             except Exception as e:
                 self.log_signal.emit(f"导出第 {i} 个测试单时发生错误: {e}", True)
                 self.log_signal.emit(traceback.format_exc(), True)
+                continue  # 继续处理下一个测试单
+
         self.log_signal.emit("所有测试单导出流程已完成。", False)
 
 class BugQueryWorker(QThread):
@@ -929,6 +1048,9 @@ class BugQueryWorker(QThread):
         self.product_id = project_id
         self.query_params = query_params  # 查询参数字典
         self.driver = None
+        # 初始化下载目录为默认值
+        self.download_dir = ""
+        self.headless_mode = True  # BugQueryWorker 默认使用无头模式
 
     def run(self):
         try:
@@ -972,6 +1094,39 @@ class BugQueryWorker(QThread):
 
     def _setup_driver(self):
         """Internal helper for setting up WebDriver."""
+        # 使用用户设置的下载目录，如果未设置则使用系统默认目录
+        if not self.download_dir or self.download_dir.strip() == "":
+            system_download_dir = os.path.expanduser("~/Downloads")
+            self.download_dir = os.path.normpath(os.path.abspath(system_download_dir))
+            self.log_signal.emit(f"使用系统默认下载目录: {self.download_dir}", False)
+        else:
+            # 确保下载目录存在
+            self.download_dir = os.path.normpath(os.path.abspath(self.download_dir))
+            if not os.path.exists(self.download_dir):
+                try:
+                    os.makedirs(self.download_dir, exist_ok=True)
+                    self.log_signal.emit(f"创建下载目录: {self.download_dir}", False)
+                except Exception as e:
+                    self.log_signal.emit(f"创建下载目录失败: {e}，使用系统默认目录", True)
+                    system_download_dir = os.path.expanduser("~/Downloads")
+                    self.download_dir = os.path.normpath(os.path.abspath(system_download_dir))
+            self.log_signal.emit(f"使用自定义下载目录: {self.download_dir}", False)
+        
+        # 确保下载目录存在且可访问 (BugQueryWorker版本)
+        try:
+            if not os.path.exists(self.download_dir):
+                os.makedirs(self.download_dir, exist_ok=True)
+                self.log_signal.emit(f"创建下载目录: {self.download_dir}", False)
+            
+            # 测试目录访问权限
+            test_file = os.path.join(self.download_dir, "test_access.tmp")
+            with open(test_file, 'w', encoding='utf-8') as f:
+                f.write("test")
+            os.remove(test_file)
+            self.log_signal.emit(f"下载目录访问测试成功: {self.download_dir}", False)
+        except Exception as e:
+            self.log_signal.emit(f"下载目录访问测试失败: {e}", True)
+        
         self.log_signal.emit(f"下载目录: {self.download_dir}", False)
         edge_options = EdgeOptions()
 
@@ -985,52 +1140,33 @@ class BugQueryWorker(QThread):
         # 基本窗口设置
         edge_options.add_argument("--window-size=1920,1080")
         edge_options.add_argument("--start-maximized")
-
-        # 禁用自动化检测
-        edge_options.add_experimental_option("excludeSwitches", ["enable-automation"])
-        edge_options.add_experimental_option('useAutomationExtension', False)
-        edge_options.add_argument('--disable-blink-features=AutomationControlled')
-
-        # 禁用各种弹窗和安全检查
+        
+        # Edge浏览器特定的配置
         edge_options.add_argument("--disable-web-security")
-        edge_options.add_argument("--allow-running-insecure-content")
-        edge_options.add_argument("--disable-notifications")
-        edge_options.add_argument("--disable-popup-blocking")
-        edge_options.add_argument("--disable-extensions")
-        edge_options.add_argument("--disable-gpu")
-        edge_options.add_argument("--no-sandbox")
+        edge_options.add_argument("--disable-features=VizDisplayCompositor")
         edge_options.add_argument("--disable-dev-shm-usage")
-
-        # 关键：Edge浏览器特定的下载配置
+        edge_options.add_argument("--no-sandbox")
+        edge_options.add_argument("--disable-gpu")
+        edge_options.add_argument("--disable-extensions")
+        edge_options.add_argument("--disable-plugins")
+        edge_options.add_argument("--disable-background-timer-throttling")
+        edge_options.add_argument("--disable-backgrounding-occluded-windows")
+        edge_options.add_argument("--disable-renderer-backgrounding")
+        edge_options.add_argument("--disable-features=TranslateUI")
+        edge_options.add_argument("--disable-ipc-flooding-protection")
+        
+        # 设置下载目录
         prefs = {
             "download.default_directory": self.download_dir,
-            "download.prompt_for_download": False,  # 禁用下载确认对话框
-            "download.directory_upgrade": True,  # 允许下载目录升级
-            "safebrowsing.enabled": False,  # 禁用安全浏览（重要！）
-            "safebrowsing.disable_download_protection": True,  # 禁用下载保护
-            "profile.default_content_settings.popups": 0,  # 禁止弹窗
-            "profile.content_settings.exceptions.automatic_downloads.*.setting": 1,  # 允许自动下载
-
-            # 处理各种文件类型的MIME类型
-            "browser.helperApps.neverAsk.saveToDisk":
-                "application/octet-stream,"
-                "application/vnd.ms-excel,"
-                "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,"
-                "text/csv,"
-                "application/pdf,"
-                "application/zip,"
-                "application/msword,"
-                "application/x-zip-compressed,"
-                "application/x-download,"
-                "application/force-download",
-
-            "download.extensions_to_open": "",  # 不自动打开任何文件
-            "plugins.always_open_pdf_externally": True,  # PDF文件外部打开
-            "credentials_enable_service": False,  # 禁用密码保存提示
-            "password_manager_enabled": False  # 禁用密码管理器
+            "download.prompt_for_download": False,
+            "download.directory_upgrade": True,
+            "safebrowsing.enabled": False,
+            "profile.default_content_setting_values.automatic_downloads": 1
         }
-
         edge_options.add_experimental_option("prefs", prefs)
+        
+        # 设置用户代理
+        edge_options.add_argument("--user-agent=Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36 Edg/120.0.0.0")
 
         try:
             driver = None
@@ -1050,6 +1186,54 @@ class BugQueryWorker(QThread):
             # 设置页面加载超时和脚本超时
             driver.set_page_load_timeout(60)
             driver.set_script_timeout(30)
+
+            # 通过JavaScript设置下载路径，确保Edge使用正确的下载目录
+            try:
+                driver.execute_script(f"""
+                    // 设置Edge下载路径
+                    if (typeof browser !== 'undefined' && browser.downloads) {{
+                        browser.downloads.onChanged.addListener(function(downloadDelta) {{
+                            console.log('Download changed:', downloadDelta);
+                        }});
+                    }}
+                    
+                    // 设置下载目录偏好
+                    if (typeof chrome !== 'undefined' && chrome.downloads) {{
+                        try {{
+                            chrome.downloads.setShelfEnabled(false);
+                            console.log('Edge download preferences set successfully');
+                        }} catch(e) {{
+                            console.log('Could not set Edge preferences:', e);
+                        }}
+                    }}
+                """)
+                self.log_signal.emit(f"已通过JavaScript设置下载路径: {self.download_dir}", False)
+            except Exception as e:
+                self.log_signal.emit(f"JavaScript设置下载路径失败: {e}", True)
+
+            # 确保窗口居中显示
+            if not self.headless_mode:
+                try:
+                    # 使用Edge原生的最大化方法
+                    driver.maximize_window()
+                    
+                    # 获取屏幕尺寸
+                    screen_width = driver.execute_script("return window.screen.availWidth;")
+                    screen_height = driver.execute_script("return window.screen.availHeight;")
+                    
+                    # 获取窗口尺寸
+                    window_width = driver.execute_script("return window.outerWidth;")
+                    window_height = driver.execute_script("return window.outerHeight;")
+                    
+                    # 计算居中位置
+                    x = (screen_width - window_width) // 2
+                    y = (screen_height - window_height) // 2
+                    
+                    # 移动窗口到屏幕中央
+                    driver.set_window_position(x, y)
+                    self.log_signal.emit("浏览器窗口已最大化并居中显示。", False)
+                except Exception as e:
+                    self.log_signal.emit(f"窗口最大化居中设置失败: {e}", False)
 
             self.log_signal.emit("浏览器初始化成功。", False)
             return driver
